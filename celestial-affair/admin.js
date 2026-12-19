@@ -21,7 +21,129 @@ async function request(path,method='GET',data){const url=$('endpoint').value.tri
 }
 function textEl(tag,text){const e=document.createElement(tag);e.textContent=text;return e}
 function makeButton(label,handler){const e=textEl('button',label);e.type='button';e.onclick=handler;return e}
-function updateSelection(){const chosen=guests.filter(g=>selected.has(g.id));$('selectedCount').textContent=`${chosen.length} selected`;const enabled=guests.filter(g=>!g.revoked&&!g.link_moved);$('selectAll').checked=enabled.length>0&&enabled.every(g=>selected.has(g.id));}
+const groups = {yes:'Confirmed Yes', maybe:'Maybe', unanswered:'Unanswered'};
+const responseOf = g => ['yes','maybe','no'].includes(g.status) ? g.status : 'unanswered';
+const activeLink = g => !g.revoked && !g.link_moved;
+
+function showAttendance(){
+  const counts = {yes:0, maybe:0, no:0, unanswered:0};
+  let attending = 0;
+  for(const g of guests){
+    const response = responseOf(g);
+    counts[response]++;
+    if(response === 'yes'){
+      const size = Number(g.party_size);
+      attending += Number.isSafeInteger(size) && size > 0 ? size : 1;
+    }
+  }
+  const stats = {'Confirmed RSVPs':counts.yes,'Total attending':attending,
+    'Maybe':counts.maybe,'Declined':counts.no,'Unanswered':counts.unanswered};
+  $('attendance').replaceChildren(...Object.entries(stats).map(([label,value])=>{
+    const cell = document.createElement('div');
+    cell.append(textEl('strong',String(value)),label);
+    return cell;
+  }));
+}
+
+function updateSelection(){
+  const enabled = guests.filter(activeLink);
+  const chosen = enabled.filter(g=>selected.has(g.id));
+  $('selectedCount').textContent = chosen.length+' selected';
+  function sync(box,list){
+    const total = list.filter(g=>selected.has(g.id)).length;
+    box.checked = total > 0 && total === list.length;
+    box.indeterminate = total > 0 && total < list.length;
+    box.disabled = !list.length;
+    return total+' / '+list.length;
+  }
+  sync($('selectAll'),enabled);
+  for(const key of Object.keys(groups)){
+    $('count-'+key).textContent = sync($('group-'+key),enabled.filter(g=>responseOf(g)===key));
+  }
+  const picker = $('recipient');
+  const previous = picker.value;
+  const eligible = chosen.filter(g=>responseOf(g)!=='no');
+  const ready = eligible.filter(g=>destination(g) && g.token);
+  picker.replaceChildren(...ready.map(g=>new Option(g.name+' · '+groups[responseOf(g)]+' · '+destination(g),g.id)));
+  if(ready.some(g=>String(g.id)===previous)) picker.value = previous;
+  picker.disabled = !ready.length;
+  $('review').hidden = !ready.length;
+  $('reminderSummary').textContent = chosen.length+' selected · '+ready.length+' ready · '+
+    (eligible.length-ready.length)+' missing a valid '+($('reminderChannel').value==='sms'?'phone number':'email')+
+    ' or link · '+(chosen.length-eligible.length)+' declined';
+  previewReminder();
+}
+
+function destination(g){
+  if($('reminderChannel').value==='sms'){
+    const number = String(g.phone||'').replace(/[\s().-]/g,'');
+    return /^\+?\d{7,15}$/.test(number) ? number : '';
+  }
+  const email = String(g.email||'').trim();
+  return /^[^\s@,;?&#:]+@[^\s@,;?&#:]+$/.test(email) ? email : '';
+}
+
+function currentReminder(){
+  const g = guests.find(item=>String(item.id)===$('recipient').value);
+  if(!g || !selected.has(g.id) || !activeLink(g) || !g.token || !destination(g) || responseOf(g)==='no') return;
+  const template = $('template-'+responseOf(g)).value.trim();
+  const body = template.replace(/\{(name|link)\}/g,(_,key)=>key==='name' ? g.name || 'there' : personalLink(g));
+  return {to:destination(g),body,subject:'A Celestial Affair · December 31',name:g.name};
+}
+
+function previewReminder(){
+  const draft = currentReminder();
+  $('draftNotice').textContent = '';
+  $('reminderPreview').textContent = !draft ? '' : !draft.body ? 'Add a message in Edit message templates.' :
+    draft.to+'\n'+($('reminderChannel').value==='sms'?'':draft.subject+'\n')+'\n'+draft.body;
+  $('nextReminder').disabled = $('recipient').selectedIndex >= $('recipient').length-1;
+  $('copyReminder').disabled = $('openReminder').disabled = !draft?.body;
+  $('openReminder').textContent = draft ? 'Open draft for '+draft.name : 'Open draft';
+}
+
+function reminderUrl({to,subject,body},channel){
+  if(channel==='gmail') return 'https://mail.google.com/mail/?'+new URLSearchParams({view:'cm',fs:'1',to,su:subject,body});
+  if(channel==='email') return 'mailto:'+encodeURIComponent(to).replace('%40','@')+'?subject='+encodeURIComponent(subject)+'&body='+encodeURIComponent(body);
+  const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform==='MacIntel' && navigator.maxTouchPoints>1);
+  return 'sms:'+to+(ios?'&':'?')+'body='+encodeURIComponent(body);
+}
+
+for(const key of Object.keys(groups)){
+  $('group-'+key).onchange = event=>{
+    for(const g of guests){
+      if(activeLink(g) && responseOf(g)===key){
+        if(event.target.checked) selected.add(g.id);
+        else selected.delete(g.id);
+      }
+    }
+    render();
+  };
+  $('template-'+key).oninput = previewReminder;
+}
+$('clearReminders').onclick = ()=>{selected.clear();render()};
+$('reminderChannel').onchange = updateSelection;
+$('recipient').onchange = previewReminder;
+$('nextReminder').onclick = ()=>{$('recipient').selectedIndex++;previewReminder()};
+$('copyReminder').onclick = async()=>{
+  const draft = currentReminder();
+  if(!draft?.body) return;
+  try{
+    await navigator.clipboard.writeText(draft.body);
+    $('draftNotice').textContent = 'Message copied.';
+  }catch{
+    $('draftNotice').textContent = 'Select and copy the message from the preview.';
+  }
+};
+$('openReminder').onclick = ()=>{
+  const draft = currentReminder();
+  if(!draft?.body) return;
+  const channel = $('reminderChannel').value;
+  const url = reminderUrl(draft,channel);
+  $('draftNotice').textContent = 'If no draft appears, use Copy message. Check your app before moving to the next guest.';
+  if(channel==='gmail') window.open(url,'_blank','noopener,noreferrer');
+  else location.href = url;
+};
+updateSelection();
 function personalLink(g){return inviteBase+'?invite='+encodeURIComponent(g.token)}
 function normalizedEmail(v){return String(v||'').trim().toLowerCase()}
 function normalizedPhone(v){const d=String(v||'').replace(/\D/g,'');return d.length===10?'1'+d:d}
@@ -101,7 +223,7 @@ function render(){const body=$('rows');body.replaceChildren();const duplicates=g
  });remove.classList.add('danger');actionBody.append(remove);
  tr.append(td);[...tr.children].forEach((cell,i)=>cell.dataset.label=['Select','Guest','RSVP','Visits','Dish and note','Invitation','Actions'][i]);body.append(tr)
 }updateSelection()}
-async function load(){try{const out=await request('/admin/guests');guests=out.guests;selected=new Set([...selected].filter(id=>guests.some(g=>g.id===id&&!g.revoked)));render();const duplicates=getDuplicates(guests).size;status(`${guests.length} guests loaded · ${duplicates} possible duplicate records · ${guests.filter(g=>g.status==='yes').length} attending · ${guests.filter(g=>g.status==='maybe').length} maybe · ${guests.filter(g=>g.status==='no').length} declined`)}catch(e){status(e.message,true)}}
+async function load(){try{const out=await request('/admin/guests');guests=out.guests;selected=new Set(guests.filter(g=>activeLink(g)&&selected.has(g.id)).map(g=>g.id));showAttendance();render();status(guests.length+" guests loaded · "+getDuplicates(guests).size+" possible duplicate records")}catch(e){status(e.message,true)}}
 $('load').onclick=load;
 $('create').onsubmit=async e=>{e.preventDefault();try{await request('/admin/guests','POST',{name:$('name').value,email:$('email').value,phone:$('phone').value});$('create').reset();await load()}catch(err){status(err.message,true)}};
 function parseCsv(source){const table=[];let field='',row=[],quoted=false;source=source.replace(/^\uFEFF/,'');for(let i=0;i<source.length;i++){const c=source[i];if(quoted){if(c==='"'&&source[i+1]==='"'){field+='"';i++}else if(c==='"')quoted=false;else field+=c}else if(c==='"')quoted=true;else if(c===','){row.push(field);field=''}else if(c==='\n'||c==='\r'){if(c==='\r'&&source[i+1]==='\n')i++;row.push(field);if(row.some(v=>v.trim()))table.push(row);row=[];field=''}else field+=c}if(quoted)throw Error('CSV contains an unclosed quoted field');row.push(field);if(row.some(v=>v.trim()))table.push(row);return table}

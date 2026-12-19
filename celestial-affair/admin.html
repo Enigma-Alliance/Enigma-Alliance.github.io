@@ -59,9 +59,58 @@
 .contact-entry-actions{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
 .admin button[hidden]{display:none!important}
 @media(max-width:740px){.contact-entry-actions{justify-content:space-between}}
+
+#attendance {display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin:16px 0}
+#attendance:empty {display:none}
+#attendance div,.reminder-groups label {background:#0a172a;border:1px solid #36445a;border-radius:8px;padding:10px 14px}
+#attendance div {color:#c3cede;font-size:13px}
+#attendance strong {display:block;color:#ebce95;font:28px Georgia,serif}
+#attendance div:nth-child(2) {border-color:#b7995e}
+.reminder-groups,.reminder-groups label {display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.reminder-groups label:has(:checked) {border-color:#cfad73;color:#ebce95}
+#reminders summary,.reminder-groups label {cursor:pointer}
+#reminders details {margin:18px 0;color:#ebce95}
+.template-grid {display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(min(100%,245px),1fr))}
+.template-grid textarea {display:block;margin-top:6px;width:100%;resize:vertical;background:#081323;color:white;border:1px solid #a58b5e;border-radius:5px;font:14px/1.5 Arial,sans-serif;padding:10px}
+#reminderPreview {border-left:3px solid #cfad73;padding:15px}
+@media(max-width:650px){#attendance {grid-template-columns:1fr 1fr}#attendance div:last-child {grid-column:span 2}.reminder-groups>* {width:100%}}
 </style></head><body><main class="admin"><h1>Celestial Guest Manager</h1><p>Import guest contacts, create personal RSVP links, and choose whom to invite. Admin access can be remembered on this device. Never enable that on a shared computer.</p>
 <section class="panel"><h2>Connect to your guest database</h2><div class="controls"><label>Worker URL<input id="endpoint" size="46" placeholder="https://...workers.dev"></label><label>Admin token<input id="secret" type="password" size="30" autocomplete="off" placeholder="Your Cloudflare ADMIN_TOKEN"></label><label class="remember"><input type="checkbox" id="rememberAccess"> Remember access on this device</label><button id="load">Load guests</button><button id="forgetAccess" class="secondary" type="button">Forget saved access</button></div></section>
-<section class="panel"><h2>Invitations and responses</h2><p class="small">Compact guest table. Use Actions to open individual controls. Duplicate emails and phone numbers are flagged. Sent status is shown beside each response.</p><p id="message" role="status"></p><div class="scroll"><table><thead><tr><th><input id="selectAll" type="checkbox" aria-label="Select all listed guests"></th><th>Guest</th><th>RSVP</th><th>Visits</th><th>Dish and note</th><th>Invitation</th><th>Actions</th></tr></thead><tbody id="rows"></tbody></table></div></section>
+<section class="panel"><h2>Invitations and responses</h2><p class="small">Compact guest table. Use Actions to open individual controls. Duplicate emails and phone numbers are flagged. Sent status is shown beside each response.</p><div id="attendance" aria-live="polite"></div><p id="message" role="status"></p><div class="scroll"><table><thead><tr><th><input id="selectAll" type="checkbox" aria-label="Select all listed guests"></th><th>Guest</th><th>RSVP</th><th>Visits</th><th>Dish and note</th><th>Invitation</th><th>Actions</th></tr></thead><tbody id="rows"></tbody></table></div></section>
+<section class="panel" id="reminders">
+  <h2>RSVP reminders</h2>
+  <p>Choose any combination or tick individual guests in the table. These selections also apply to invitation drafts. Declined guests and inactive links are excluded from reminders.</p>
+  <div class="reminder-groups">
+    <label><input type="checkbox" id="group-yes"> Confirmed Yes <span id="count-yes"></span></label>
+    <label><input type="checkbox" id="group-maybe"> Maybe <span id="count-maybe"></span></label>
+    <label><input type="checkbox" id="group-unanswered"> Unanswered <span id="count-unanswered"></span></label>
+    <button class="secondary" id="clearReminders">Clear selection</button>
+  </div>
+  <details>
+    <summary>Edit message templates</summary>
+    <p>Use {name} and {link} for each guest’s name and personal invitation. Edits apply to all channels until you reload this page.</p>
+    <div class="template-grid">
+      <label>Confirmed Yes<textarea id="template-yes" rows="6">Hi {name}, we’re looking forward to seeing you at A Celestial Affair on Dec 31 at 7 PM! Check your party size or update your dish here: {link}</textarea></label>
+      <label>Maybe<textarea id="template-maybe" rows="6">Hi {name}, can you join us for A Celestial Affair on Dec 31 at 7 PM? When you know, please update your RSVP here: {link}</textarea></label>
+      <label>Unanswered<textarea id="template-unanswered" rows="6">Hi {name}, we’d love to see you at A Celestial Affair on Dec 31 at 7 PM! Please let us know if you can make it: {link}</textarea></label>
+    </div>
+  </details>
+  <div class="controls">
+    <label>Open with<select id="reminderChannel"><option value="sms">Text message</option><option value="email">Email app</option><option value="gmail">Gmail in browser</option></select></label>
+    <label>Review recipient<select id="recipient"></select></label>
+  </div>
+  <p id="reminderSummary" role="status"></p>
+  <div id="review" hidden>
+    <div class="report" id="reminderPreview"></div>
+    <p class="small">Review each draft and press Send in your app. Opening a draft shares the recipient and message with that app. Delivery is unverified and invitation history stays unchanged.</p>
+    <div class="controls">
+      <button id="openReminder">Open draft</button>
+      <button id="copyReminder" class="secondary">Copy message</button>
+      <button id="nextReminder" class="secondary">Next guest</button>
+    </div>
+    <p id="draftNotice" role="status"></p>
+  </div>
+</section>
 <section class="panel"><h2>Add a guest</h2><form id="create" class="controls"><label>Name<input id="name" required maxlength="120" placeholder="Guest name"></label><label>Email<input id="email" type="email" placeholder="name@example.com"></label><label>Mobile number<input id="phone" placeholder="+13145551234"></label><button type="submit">Create personal link</button></form></section>
 <section class="panel" id="contactsPanel"><h2>Send to Contacts</h2>
 <p>Select contacts and tap Done in your phone’s contact picker. Review them, add them to your guest book, then tap Send Message. Your contacts stay selected after adding.</p>
@@ -76,4 +125,4 @@
 </section>
 <section class="panel"><h2>Import guest CSV</h2><p>Use column headers <code>name,email,phone</code>. Email or phone is required. Phone numbers should include a country code, for example +13145551234. Duplicates by email or phone are skipped.</p><div class="controls"><label>CSV file<input id="csv" type="file" accept=".csv,text/csv"></label><button id="previewCsv" class="secondary">Preview CSV</button><button id="importCsv" disabled>Import valid guests</button></div><p id="csvStatus" role="status"></p><div id="csvPreview" class="preview"></div></section>
 <section class="panel"><h2>Invite selected guests</h2><p>Select one or more guests in the list above. Open each personalized draft using your own Mail or Messages app. No third party sending service is required. You must press Send yourself.</p><div class="controls"><label>Draft type<select id="channel"><option value="sms">Text message</option><option value="email">Email</option></select></label><button id="sendSelected">Prepare selected drafts</button><button id="selectUnsent" class="secondary">Select not yet marked sent</button><button id="clearSelection" class="secondary">Clear selection</button></div><p id="selectedCount" class="small">0 selected</p><div id="deliveryResults" class="report" hidden></div></section>
-</main><script src="config.js"></script><script src="admin.js"></script></body></html>
+</main><script src="config.js"></script><script src="admin.js?v=reminders1"></script></body></html>
