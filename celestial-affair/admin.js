@@ -56,9 +56,9 @@ function updateSelection(){
     box.disabled = !list.length;
     return total+' / '+list.length;
   }
-  sync($('selectAll'),enabled);
+  sync($('selectAll'),visibleGuests().filter(activeLink));
   for(const key of Object.keys(groups)){
-    $('count-'+key).textContent = sync($('group-'+key),enabled.filter(g=>responseOf(g)===key));
+    $('count-'+key).textContent = sync($('group-'+key),visibleGuests().filter(activeLink).filter(g=>responseOf(g)===key));
   }
   const picker = $('recipient');
   const previous = picker.value;
@@ -110,7 +110,7 @@ function reminderUrl({to,subject,body},channel){
 
 for(const key of Object.keys(groups)){
   $('group-'+key).onchange = event=>{
-    for(const g of guests){
+    for(const g of visibleGuests()){
       if(activeLink(g) && responseOf(g)===key){
         if(event.target.checked) selected.add(g.id);
         else selected.delete(g.id);
@@ -198,7 +198,9 @@ function compose(g,kind){
  if(kind==='email')location.href=`mailto:${g.email}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(emailBody)}`;
  else location.href=`sms:${g.phone}?body=${encodeURIComponent(smsBody)}`;
 }
-function render(){const body=$('rows');body.replaceChildren();const duplicates=getDuplicates(guests);for(const g of guests){const tr=document.createElement('tr');const box=document.createElement('input');box.type='checkbox';box.checked=selected.has(g.id);box.disabled=Boolean(g.revoked||g.link_moved);box.setAttribute('aria-label','Select '+g.name);box.onchange=()=>{box.checked?selected.add(g.id):selected.delete(g.id);updateSelection()};let td=document.createElement('td');td.append(box);tr.append(td);
+function visibleGuests(){const terms=$('guestSearch').value.split(/[,;\n]+/).map(s=>s.trim().toLowerCase()).filter(Boolean);if(!terms.length)return guests;return guests.filter(g=>terms.some(t=>[g.name,g.email,g.phone].some(v=>String(v||'').toLowerCase().includes(t))||(/\d/.test(t)&&!/[a-z@]/i.test(t)&&String(g.phone||'').replace(/\D/g,'').includes(t.replace(/\D/g,'')))));}
+$('guestSearch').oninput=()=>render();
+function render(){const body=$('rows');body.replaceChildren();const duplicates=getDuplicates(guests);const visible=visibleGuests();$('searchSummary').textContent=visible.length+' of '+guests.length+' guests shown; '+selected.size+' selected in total.';for(const g of visible){const tr=document.createElement('tr');const box=document.createElement('input');box.type='checkbox';box.checked=selected.has(g.id);box.disabled=Boolean(g.revoked||g.link_moved);box.setAttribute('aria-label','Select '+g.name);box.onchange=()=>{box.checked?selected.add(g.id):selected.delete(g.id);updateSelection()};let td=document.createElement('td');td.append(box);tr.append(td);
  td=document.createElement('td');td.append(textEl('strong',g.name));
  const duplicatesForGuest=duplicates.get(g.id);
  if(duplicatesForGuest){const flag=textEl('span','Possible duplicate');flag.className='duplicate-pill';flag.title='Matches another guest by email or phone';td.append(' ',flag)}
@@ -238,8 +240,8 @@ function prepareCsv(content){const table=parseCsv(content);if(table.length<2)thr
 $('previewCsv').onclick=async()=>{try{const file=$('csv').files[0];if(!file)throw Error('Choose a CSV file first');previewRows=prepareCsv(await file.text());$('importCsv').disabled=!previewRows.some(r=>r.valid);let box=$('csvPreview');box.replaceChildren();const sample=previewRows.slice(0,15);const tbl=document.createElement('table');tbl.style.minWidth='620px';const head=document.createElement('tr');['Line','Name','Email','Phone','Validation'].forEach(n=>head.append(textEl('th',n)));tbl.append(head);for(const g of sample){const tr=document.createElement('tr');[g.line,g.name,g.email,g.phone,g.valid?'Ready':'Invalid'].forEach(v=>tr.append(textEl('td',String(v))));tbl.append(tr)}box.append(tbl);status(`${previewRows.length} rows, ${previewRows.filter(r=>r.valid).length} valid. Showing first 15. Nothing has been imported or sent.`,false,'csvStatus')}catch(e){previewRows=[];$('importCsv').disabled=true;status(e.message,true,'csvStatus')}};
 $('importCsv').onclick=async()=>{const items=previewRows.filter(g=>g.valid);if(!items.length)return;if(!confirm(`Import ${items.length} valid guests? Existing matching contacts will be skipped. No invitations will be sent.`))return;
  $('importCsv').disabled=true;let created=0,duplicates=0,invalid=0;try{for(let i=0;i<items.length;i+=100){const out=await request('/admin/import','POST',{guests:items.slice(i,i+100).map(g=>({name:g.name,email:g.email,phone:g.phone}))});for(const r of out.results){if(r.status==='created')created++;else if(r.status==='duplicate')duplicates++;else invalid++}status(`Imported ${Math.min(i+100,items.length)} of ${items.length} rows...`,false,'csvStatus')}status(`Finished: ${created} created, ${duplicates} duplicates skipped, ${invalid} rejected. No messages sent.`,false,'csvStatus');await load()}catch(e){status(`Import interrupted after ${created} created: ${e.message}. Refresh guest list before retrying.`,true,'csvStatus')}finally{$('importCsv').disabled=false}};
-$('selectAll').onchange=e=>{if(e.target.checked){guests.filter(g=>!g.revoked&&!g.link_moved).forEach(g=>selected.add(g.id))}else selected.clear();render()};
-$('selectUnsent').onclick=()=>{selected=new Set(guests.filter(g=>!g.revoked&&!g.link_moved&&!g.sent_at).map(g=>g.id));render()};
+$('selectAll').onchange=e=>{for(const g of visibleGuests().filter(activeLink)){if(e.target.checked)selected.add(g.id);else selected.delete(g.id)}render()};
+$('selectUnsent').onclick=()=>{for(const g of visibleGuests().filter(activeLink)){if(!g.sent_at)selected.add(g.id);else selected.delete(g.id)}render()};
 $('clearSelection').onclick=()=>{selected.clear();render()};
 /* Browser-only sending. Websites cannot send through SMS/Mail apps without the user pressing Send. */
 let nativeQueue=[];
