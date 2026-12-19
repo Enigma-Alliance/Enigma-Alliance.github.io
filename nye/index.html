@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<title>A Celestial Affair | New Year's Eve Party</title>
+<style>body{background:#091426;color:#f1dfba;font:18px/1.6 Georgia,serif;text-align:center;margin:15vh auto;padding:1rem}</style>
+</head>
+<body>
+<h1>A Celestial Affair</h1>
+<p id="notice">Open your full personal link to RSVP for the New Year's Eve party.</p>
+<noscript>Enable JavaScript to open your invitation.</noscript>
+<script>
+  // Recover the original 32 bytes locally. No guest directory or shortener service.
+  const code = location.hash.slice(1);
+  if (/^[A-Za-z0-9_-]{42}[AEIMQUYcgkosw048]$/.test(code)) {
+    const bytes = atob(code.replaceAll('-', '+').replaceAll('_', '/') + '=');
+    const token = Array.from(bytes, c => c.charCodeAt(0).toString(16).padStart(2, '0')).join('');
+    document.getElementById('notice').textContent = 'Opening your invitation…';
+    location.replace('/celestial-affair/?invite=' + token);
+  }
+</script>
+</body>
+</html>

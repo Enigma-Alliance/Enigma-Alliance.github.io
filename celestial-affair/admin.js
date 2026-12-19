@@ -88,7 +88,7 @@ function currentReminder(){
   if(!g || !selected.has(g.id) || !activeLink(g) || !g.token || !destination(g) || responseOf(g)==='no') return;
   const template = $('template-'+responseOf(g)).value.trim();
   const body = template.replace(/\{(name|link)\}/g,(_,key)=>key==='name' ? g.name || 'there' : personalLink(g));
-  return {to:destination(g),body,subject:'A Celestial Affair · December 31',name:g.name};
+  return {to:destination(g),body,subject:"A Celestial Affair · New Year's Eve Party",name:g.name};
 }
 
 function previewReminder(){
@@ -144,7 +144,13 @@ $('openReminder').onclick = ()=>{
   else location.href = url;
 };
 updateSelection();
-function personalLink(g){return inviteBase+'?invite='+encodeURIComponent(g.token)}
+function personalLink(g){
+  // Compact 32-byte tokens without publishing a lookup table or dropping any bits.
+  if(!/^[0-9a-f]{64}$/.test(g.token)) return inviteBase+'?invite='+encodeURIComponent(g.token);
+  const raw=g.token.match(/../g).map(pair=>String.fromCharCode(parseInt(pair,16))).join('');
+  const code=btoa(raw).replaceAll('+','-').replaceAll('/','_').replaceAll('=','');
+  return new URL('/nye/#'+code,location.href).href;
+}
 function normalizedEmail(v){return String(v||'').trim().toLowerCase()}
 function normalizedPhone(v){const d=String(v||'').replace(/\D/g,'');return d.length===10?'1'+d:d}
 function getDuplicates(list){
@@ -185,9 +191,9 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState===
 
 function compose(g,kind){
  const url=personalLink(g);
- const subject="You're invited to A Celestial Affair";
- const emailBody=`${g.name}! You're invited to A Celestial Affair!\n\nJoin us December 31 at 7 PM for an evening among the stars.\n\nYour personal invitation and RSVP:\n${url}\n\nCelestial cocktail attire encouraged.\n\nHope to see you there!`;
- const smsBody=`${g.name}! You're invited to A Celestial Affair on Dec 31 at 7 PM! Celestial cocktail attire encouraged. Your personal invitation and RSVP: ${url}`;
+ const subject="You're invited to A Celestial Affair | New Year's Eve Party";
+ const emailBody=`${g.name}! You're invited to A Celestial Affair!\n\nJoin us for our New Year's Eve party on December 31 at 7 PM.\n\nYour personal invitation and RSVP:\n${url}\n\nCelestial cocktail attire encouraged.\n\nHope to see you there!`;
+ const smsBody=`Hi ${g.name}, join us for our New Year's Eve party at 7 PM! RSVP: ${url}`;
  sessionStorage.setItem(pendingDraftKey,JSON.stringify({id:g.id,name:g.name,kind,started:Date.now()}));
  if(kind==='email')location.href=`mailto:${g.email}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(emailBody)}`;
  else location.href=`sms:${g.phone}?body=${encodeURIComponent(smsBody)}`;

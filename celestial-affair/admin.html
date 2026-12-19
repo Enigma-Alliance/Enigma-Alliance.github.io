@@ -90,9 +90,9 @@
     <summary>Edit message templates</summary>
     <p>Use {name} and {link} for each guest’s name and personal invitation. Edits apply to all channels until you reload this page.</p>
     <div class="template-grid">
-      <label>Confirmed Yes<textarea id="template-yes" rows="6">Hi {name}, we’re looking forward to seeing you at A Celestial Affair on Dec 31 at 7 PM! Check your party size or update your dish here: {link}</textarea></label>
-      <label>Maybe<textarea id="template-maybe" rows="6">Hi {name}, can you join us for A Celestial Affair on Dec 31 at 7 PM? When you know, please update your RSVP here: {link}</textarea></label>
-      <label>Unanswered<textarea id="template-unanswered" rows="6">Hi {name}, we’d love to see you at A Celestial Affair on Dec 31 at 7 PM! Please let us know if you can make it: {link}</textarea></label>
+      <label>Confirmed Yes<textarea id="template-yes" rows="6">Hi {name}, see you at our New Year's Eve party at 7 PM! Details: {link}</textarea></label>
+      <label>Maybe<textarea id="template-maybe" rows="6">Hi {name}, can you make our New Year's Eve party at 7 PM? RSVP: {link}</textarea></label>
+      <label>Unanswered<textarea id="template-unanswered" rows="6">Hi {name}, join us for our New Year's Eve party at 7 PM! RSVP: {link}</textarea></label>
     </div>
   </details>
   <div class="controls">
@@ -125,4 +125,4 @@
 </section>
 <section class="panel"><h2>Import guest CSV</h2><p>Use column headers <code>name,email,phone</code>. Email or phone is required. Phone numbers should include a country code, for example +13145551234. Duplicates by email or phone are skipped.</p><div class="controls"><label>CSV file<input id="csv" type="file" accept=".csv,text/csv"></label><button id="previewCsv" class="secondary">Preview CSV</button><button id="importCsv" disabled>Import valid guests</button></div><p id="csvStatus" role="status"></p><div id="csvPreview" class="preview"></div></section>
 <section class="panel"><h2>Invite selected guests</h2><p>Select one or more guests in the list above. Open each personalized draft using your own Mail or Messages app. No third party sending service is required. You must press Send yourself.</p><div class="controls"><label>Draft type<select id="channel"><option value="sms">Text message</option><option value="email">Email</option></select></label><button id="sendSelected">Prepare selected drafts</button><button id="selectUnsent" class="secondary">Select not yet marked sent</button><button id="clearSelection" class="secondary">Clear selection</button></div><p id="selectedCount" class="small">0 selected</p><div id="deliveryResults" class="report" hidden></div></section>
-</main><script src="config.js"></script><script src="admin.js?v=reminders1"></script></body></html>
+</main><script src="config.js"></script><script src="admin.js?v=nye2"></script></body></html>
